@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estado Avance Migración BigTicket</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<style>
+  :root {
+    --brand:       #FF0094;
+    --brand-dim:   rgba(255,0,148,0.08);
+    --brand-mid:   rgba(255,0,148,0.18);
+    --bg:          #FFFFFF;
+    --bg-card:     #F8F9FA;
+    --text-main:   #1A202C;
+    --text-sec:    #4A5568;
+    --text-muted:  #A0AEC0;
+    --border:      #E2E8F0;
+    --success:     #38A169;
+    --success-bg:  #F0FFF4;
+    --success-bd:  #C6F6D5;
+    --info:        #3182CE;
+    --info-bg:     #EBF8FF;
+    --info-bd:     #BEE3F8;
+    --warn:        #D69E2E;
+    --warn-bg:     #FFFFF0;
+    --warn-bd:     #FAF089;
+    --danger:      #E53E3E;
+    --danger-bg:   #FFF5F5;
+    --danger-bd:   #FED7D7;
+    --muted:       #718096;
+    --muted-bg:    #F7FAFC;
+    --muted-bd:    #E2E8F0;
+    --shimmer:     #EDF2F7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family:'Montserrat',sans-serif; background:var(--bg-card); color:var(--text-main); min-height:100vh; line-height:1.5; font-size:13px; }
+
+  @keyframes shimmer { 0%{background-position:-600px 0} 100%{background-position:600px 0} }
+  .shimmer { background:linear-gradient(90deg,var(--shimmer) 25%,#e2e8f0 50%,var(--shimmer) 75%); background-size:1200px 100%; animation:shimmer 1.4s infinite linear; border-radius:6px; }
+
+  /* ── HEADER ── */
+  .page-header { background:#fff; border-bottom:1px solid var(--border); padding:0 2rem; display:flex; align-items:center; justify-content:space-between; height:64px; position:sticky; top:0; z-index:100; box-shadow:0 1px 3px rgba(0,0,0,0.06); }
+  .logo-area { display:flex; align-items:center; gap:14px; }
+  .logo-badge { background:var(--brand); color:#fff; font-size:11px; font-weight:700; letter-spacing:0.14em; padding:5px 12px; border-radius:4px; text-transform:uppercase; }
+  .header-title { font-size:15px; font-weight:600; color:var(--text-main); }
+  .header-sub { font-size:11px; color:var(--text-sec); margin-top:1px; font-weight:400; }
+  .header-right { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-muted); font-weight:500; }
+  .live-dot { width:7px; height:7px; border-radius:50%; background:var(--success); animation:pulse 2s infinite; display:inline-block; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
+  .btn-reset { font-family:'Montserrat',sans-serif; font-size:11px; font-weight:600; padding:5px 12px; border-radius:4px; border:1px solid var(--border); background:#fff; color:var(--muted); cursor:pointer; margin-left:12px; transition:all 0.15s; }
+  .btn-reset:hover { border-color:var(--danger); color:var(--danger); }
+
+  /* ── TABS ── */
+  .tab-bar { background:#fff; border-bottom:1px solid var(--border); display:flex; padding:0 2rem; gap:0; position:sticky; top:64px; z-index:50; }
+  .tab-btn { font-family:'Montserrat',sans-serif; font-size:12px; font-weight:600; padding:14px 20px; border:none; background:transparent; color:var(--text-muted); cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-1px; transition:all 0.15s; letter-spacing:0.03em; }
+  .tab-btn:hover { color:var(--text-main); }
+  .tab-btn.active { color:var(--brand); border-bottom-color:var(--brand); }
+  .tab-panel { display:none; }
+  .tab-panel.active { display:block; }
+
+  /* ── MAIN ── */
+  .main { max-width:1240px; margin:0 auto; padding:1.5rem 2rem 4rem; }
+
+  /* ── KPI GRID ── */
+  .kpi-grid { display:grid; grid-template-columns:2.2fr 1fr 1fr 1fr 1fr; gap:12px; margin-bottom:1.5rem; }
+  .kpi-card { background:#fff; border:1px solid var(--border); border-radius:8px; padding:16px 20px; transition:box-shadow 0.2s; }
+  .kpi-card:hover { box-shadow:0 4px 12px rgba(0,0,0,0.07); }
+  .kpi-card.main-kpi { border-top:3px solid var(--brand); }
+  .kpi-label { font-size:10px; font-weight:600; letter-spacing:0.09em; text-transform:uppercase; color:var(--text-muted); margin-bottom:8px; }
+  .kpi-value { font-size:30px; font-weight:700; color:var(--text-main); line-height:1; }
+  .kpi-value.brand{color:var(--brand)} .kpi-value.green{color:var(--success)} .kpi-value.blue{color:var(--info)} .kpi-value.amber{color:var(--warn)} .kpi-value.gray{color:var(--text-muted)}
+  .kpi-sub { font-size:11px; color:var(--text-muted); margin-top:5px; font-weight:400; }
+  .mega-bar { height:6px; background:var(--shimmer); border-radius:99px; margin-top:10px; overflow:hidden; }
+  .mega-bar-fill { height:100%; background:var(--brand); border-radius:99px; transition:width 0.5s ease; }
+
+  /* ── POND TOTAL BAR ── */
+  .pond-total-bar { display:flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 16px; margin-bottom:1rem; font-size:12px; font-weight:500; color:var(--text-sec); transition:border-color 0.2s,background 0.2s; }
+  .pond-total-bar.ok     { border-left:4px solid var(--success); }
+  .pond-total-bar.warn   { border-left:4px solid var(--warn); background:var(--warn-bg); }
+  .pond-total-bar.danger { border-left:4px solid var(--danger); background:var(--danger-bg); }
+  .pond-total-label { flex:1; }
+  .pond-total-value { font-size:20px; font-weight:700; min-width:56px; text-align:right; transition:color 0.2s; }
+  .pond-total-bar.ok .pond-total-value{color:var(--success)} .pond-total-bar.warn .pond-total-value{color:var(--warn)} .pond-total-bar.danger .pond-total-value{color:var(--danger)}
+  .pond-total-msg { font-size:11px; font-weight:400; }
+  .pond-total-bar.ok .pond-total-msg{color:var(--success)} .pond-total-bar.warn .pond-total-msg{color:var(--warn)} .pond-total-bar.danger .pond-total-msg{color:var(--danger)}
+  .pond-mini-track { flex:1; max-width:200px; height:6px; background:var(--shimmer); border-radius:99px; overflow:hidden; }
+  .pond-mini-fill { height:100%; border-radius:99px; transition:width 0.4s,background 0.4s; }
+
+  /* ── SECTION HEAD ── */
+  .section-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .section-label { font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-muted); }
+  .filter-row { display:flex; gap:6px; }
+  .filter-btn { font-family:'Montserrat',sans-serif; font-size:11px; font-weight:600; padding:5px 14px; border-radius:99px; border:1px solid var(--border); background:#fff; color:var(--text-sec); cursor:pointer; transition:all 0.15s; }
+  .filter-btn:hover { border-color:var(--brand); color:var(--brand); }
+  .filter-btn.active { background:var(--brand); border-color:var(--brand); color:#fff; }
+
+  /* ── TABLE ── */
+  .table-wrap { background:#fff; border:1px solid var(--border); border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.05); }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  thead tr { background:var(--bg-card); }
+  th { padding:10px 14px; text-align:left; font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-muted); border-bottom:1px solid var(--border); white-space:nowrap; }
+  th.right { text-align:right; }
+  td { padding:10px 14px; border-bottom:1px solid var(--border); vertical-align:middle; color:var(--text-main); }
+  tr.product-row { cursor:pointer; transition:background 0.1s; }
+  tr.product-row:hover td { background:#FAFAFA; }
+  tr.product-row.expanded td { background:#FFF5FC; }
+  tr.last-visible td { border-bottom:none; }
+  tr.epic-group-header td { background:var(--brand-dim); padding:5px 14px 5px 44px; font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--brand); border-bottom:none; }
+  tr.epic-row td { background:#FAFBFC; padding:4px 14px; font-size:12px; color:var(--text-sec); border-bottom:1px solid #F0F4F8; font-weight:400; }
+  tr.epic-row td:first-child { padding-left:44px; }
+  tr.epic-last td { border-bottom:1px solid var(--border); }
+  tr.epic-summary td { background:#F0FFF4; border-top:1.5px solid #C6F6D5; border-bottom:1px solid var(--border); padding:7px 14px; font-size:11px; font-weight:700; color:var(--text-sec); }
+  tr.epic-summary.over td { background:var(--danger-bg); border-top-color:var(--danger-bd); color:var(--danger); }
+  tr.epic-summary.warn td { background:var(--warn-bg); border-top-color:var(--warn-bd); color:var(--warn); }
+  .chevron { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border:1.5px solid var(--border); border-radius:4px; font-size:8px; color:var(--text-muted); transition:transform 0.18s,border-color 0.18s,background 0.18s,color 0.18s; }
+  tr.product-row.expanded .chevron { transform:rotate(90deg); border-color:var(--brand); color:var(--brand); background:var(--brand-dim); }
+  .prod-name { display:flex; align-items:center; font-weight:600; color:var(--text-main); }
+  .cap-tag { font-size:10px; font-weight:600; color:var(--text-sec); background:var(--bg-card); border:1px solid var(--border); padding:2px 8px; border-radius:4px; white-space:nowrap; }
+  .mini-bar { display:flex; align-items:center; gap:8px; }
+  .mini-track { flex:1; height:5px; background:var(--shimmer); border-radius:99px; overflow:hidden; min-width:50px; }
+  .mini-fill { height:100%; border-radius:99px; transition:width 0.3s ease; }
+  .edit-input { font-family:'Montserrat',sans-serif; font-size:12px; font-weight:500; width:54px; background:var(--bg-card); border:1px solid var(--border); border-radius:4px; color:var(--text-main); padding:4px 7px; text-align:right; transition:border-color 0.15s,box-shadow 0.15s; -moz-appearance:textfield; }
+  .edit-input::-webkit-inner-spin-button,.edit-input::-webkit-outer-spin-button{-webkit-appearance:none}
+  .edit-input:hover{border-color:#CBD5E0} .edit-input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-dim)}
+  .edit-input.pond-input{color:var(--text-muted)}
+  .aporte-val{font-size:12px;font-weight:600;color:var(--text-main);text-align:right}
+  .avance-readonly{display:flex;align-items:center;gap:8px}
+  .avance-readonly-val{font-size:12px;font-weight:600;width:46px;text-align:right;color:var(--text-main);background:var(--shimmer);border:1px solid var(--border);border-radius:4px;padding:4px 7px;}
+  .estado-select{font-family:'Montserrat',sans-serif;font-size:11px;font-weight:600;padding:3px 24px 3px 10px;border-radius:99px;border:1.5px solid transparent;cursor:pointer;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23A0AEC0'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;transition:box-shadow 0.15s;}
+  .estado-select:focus{outline:none;box-shadow:0 0 0 3px var(--brand-dim)} .estado-select:disabled{opacity:0.75;cursor:default;background-image:none;padding-right:10px}
+  .estado-select.s-pending{background-color:var(--muted-bg);color:var(--muted);border-color:var(--muted-bd)}
+  .estado-select.s-curso{background-color:var(--info-bg);color:var(--info);border-color:var(--info-bd)}
+  .estado-select.s-pausa{background-color:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+  .estado-select.s-done{background-color:var(--success-bg);color:var(--success);border-color:var(--success-bd)}
+  .cap-divider td{background:var(--bg-card);padding:6px 14px;font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-muted);border-bottom:1px solid var(--border);}
+  .epic-dot{width:5px;height:5px;border-radius:50%;background:var(--brand);opacity:0.45;display:inline-block;margin-right:8px;vertical-align:middle;flex-shrink:0;}
+  .footer-note{font-size:11px;color:var(--text-muted);margin-top:10px;font-weight:400;}
+  .footer-note::before{content:'✎  '}
+
+  /* ── ROADMAP ── */
+  .rm-wrap { background:#fff; border:1px solid var(--border); border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.05); }
+  .rm-scroll-outer { background:#fff; border:1px solid var(--border); border-radius:8px; box-shadow:0 1px 4px rgba(0,0,0,0.05); overflow:auto; max-height:calc(100vh - 240px); }
+  .rm-table { width:100%; border-collapse:collapse; font-size:12px; min-width:1400px; table-layout:auto; }
+  .rm-label-col { width:300px; min-width:300px; }
+  .rm-head-quarter { background:#F8F9FA; text-align:center; font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-sec); padding:8px 4px; border-bottom:1px solid var(--border); border-right:1px solid var(--border); position:sticky; top:0; z-index:10; }
+  .rm-head-month { background:#F8F9FA; text-align:center; font-size:10px; font-weight:600; color:var(--text-muted); padding:6px 4px; border-bottom:2px solid var(--border); border-right:1px solid var(--border); position:sticky; top:33px; z-index:10; }
+  .rm-head-label { background:#F8F9FA; padding:8px 14px; border-bottom:1px solid var(--border); border-right:1px solid var(--border); font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-muted); vertical-align:middle; position:sticky; top:0; left:0; z-index:11; }
+  .rm-row-product td { border-bottom:1px solid var(--border); background:#fff; cursor:pointer; transition:background 0.1s; vertical-align:middle; padding-top:4px; padding-bottom:4px; }
+  .rm-row-product:hover td { background:#FAFAFA; }
+  .rm-row-product.rm-expanded td { background:#FFF5FC; }
+  .rm-row-product.rm-expanded td.rm-label-cell { background:#FFF5FC; }
+  .rm-row-epic td.rm-label-cell { background:#FAFBFC; }
+  .rm-row-epic td { border-bottom:1px solid #F0F4F8; background:#FAFBFC; vertical-align:middle; }
+  .rm-row-epic td:first-child { padding-left:36px; }
+  .rm-row-epic.rm-epic-last td { border-bottom:1px solid var(--border); }
+  .rm-label-cell { padding:6px 14px; border-right:1px solid var(--border); position:sticky; left:0; background:#fff; z-index:5; min-width:300px; max-width:300px; width:300px; }
+  .rm-prod-name { font-weight:600; color:var(--text-main); display:flex; align-items:center; gap:8px; }
+  .rm-epic-name { font-size:11px; color:var(--text-sec); display:flex; align-items:center; line-height:1.3; }
+  .rm-month-cell { border-right:1px solid #F0F4F8; padding:2px; position:relative; vertical-align:middle; height:28px; }
+  .rm-month-cell.quarter-end { border-right:1px solid var(--border); }
+  /* Gantt bar */
+  .rm-bar-wrap { position:relative; height:28px; border-radius:6px; overflow:visible; }
+  .rm-bar { height:22px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:#fff; white-space:nowrap; overflow:hidden; cursor:default; transition:opacity 0.15s; position:relative; }
+  .rm-bar.pending { background:#CBD5E0; color:var(--text-sec); }
+  .rm-bar.curso   { background:var(--info); }
+  .rm-bar.pausa   { background:var(--warn); }
+  /* Date inputs on bar cells */
+  .rm-date-input { font-family:'Montserrat',sans-serif; font-size:10px; font-weight:500; border:1px solid var(--border); border-radius:4px; padding:2px 4px; background:#fff; color:var(--text-main); cursor:pointer; width:100%; min-width:0; transition:border-color 0.15s; }
+  .rm-date-input:focus { outline:none; border-color:var(--brand); box-shadow:0 0 0 2px var(--brand-dim); }
+  .rm-date-cell { padding:4px 8px; border-right:1px solid var(--border); vertical-align:middle; }
+  .rm-today-line { position:absolute; top:0; bottom:0; width:2px; background:var(--brand); opacity:0.5; z-index:5; pointer-events:none; }
+  .rm-no-date { font-size:10px; color:var(--text-muted); text-align:center; font-style:italic; }
+  .rm-legend { display:flex; gap:16px; margin-top:10px; }
+  .rm-legend-item { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-sec); font-weight:500; }
+  .rm-legend-dot { width:12px; height:12px; border-radius:3px; }
+
+  @media(max-width:900px){
+    .kpi-grid{grid-template-columns:1fr 1fr}
+    .main{padding:1rem 1rem 3rem}
+    .page-header{padding:0 1rem}
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="page-header">
+  <div class="logo-area">
+    <span class="logo-badge">Ripley</span>
+    <div>
+      <div class="header-title">Estado Avance Migración BigTicket</div>
+      <div class="header-sub">BigTicket → Delivery Management Ripley (DMR)</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span id="sync-status" style="font-size:11px;font-weight:600;color:var(--text-muted)">⏳ Conectando...</span>
+    <button class="btn-reset" onclick="resetState()">↺ Restablecer</button>
+  </div>
+</header>
+
+<!-- TABS -->
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('monitor',this)">📊 Monitor</button>
+  <button class="tab-btn" onclick="switchTab('roadmap',this)">🗓 Roadmap</button>
+</div>
+
+<!-- ═══════════════════ TAB: MONITOR ═══════════════════ -->
+<div class="tab-panel active" id="tab-monitor">
+<div class="main">
+  <div class="kpi-grid" id="kpi-grid">
+    <div class="kpi-card main-kpi"><div class="shimmer" style="height:24px;width:80%;margin-bottom:8px"></div><div class="shimmer" style="height:12px;width:60%"></div></div>
+    <div class="kpi-card"><div class="shimmer" style="height:24px;width:60%;margin-bottom:8px"></div><div class="shimmer" style="height:12px;width:80%"></div></div>
+    <div class="kpi-card"><div class="shimmer" style="height:24px;width:60%;margin-bottom:8px"></div><div class="shimmer" style="height:12px;width:80%"></div></div>
+    <div class="kpi-card"><div class="shimmer" style="height:24px;width:60%;margin-bottom:8px"></div><div class="shimmer" style="height:12px;width:80%"></div></div>
+    <div class="kpi-card"><div class="shimmer" style="height:24px;width:60%;margin-bottom:8px"></div><div class="shimmer" style="height:12px;width:80%"></div></div>
+  </div>
+  <div class="pond-total-bar ok" id="pond-total-bar">
+    <div class="pond-total-label">
+      <div style="font-weight:600;font-size:12px;margin-bottom:2px">Suma total de ponderaciones</div>
+      <div class="pond-total-msg" id="pond-total-msg">El total de ponderaciones es correcto.</div>
+    </div>
+    <div class="pond-mini-track"><div class="pond-mini-fill" id="pond-mini-fill"></div></div>
+    <div class="pond-total-value" id="pond-total-value">—</div>
+  </div>
+  <div class="section-head">
+    <span class="section-label">Productos en migración</span>
+    <div class="filter-row">
+      <button class="filter-btn active" onclick="setFilter('all',this)">Todos</button>
+      <button class="filter-btn" onclick="setFilter('Orquestación',this)">Orquestación</button>
+      <button class="filter-btn" onclick="setFilter('Gestión',this)">Gestión</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:36px"></th>
+          <th>Producto</th>
+          <th>Capacidad</th>
+          <th>VS</th>
+          <th>Estado</th>
+          <th class="right" style="width:170px">Avance %</th>
+          <th class="right" style="width:80px">Pond. %</th>
+          <th class="right" style="width:80px">Aporte</th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr><td colspan="8"><div class="shimmer" style="height:36px;margin:4px 0"></div></td></tr>
+        <tr><td colspan="8"><div class="shimmer" style="height:36px;margin:4px 0"></div></td></tr>
+        <tr><td colspan="8"><div class="shimmer" style="height:36px;margin:4px 0"></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="footer-note">Haz clic en un producto para ver sus épicas. Los valores de avance y ponderación son editables directamente en la tabla.</div>
+</div>
+</div>
+
+<!-- ═══════════════════ TAB: ROADMAP ═══════════════════ -->
+<div class="tab-panel" id="tab-roadmap">
+<div class="main" style="max-width:100%;padding-left:1rem;padding-right:1rem;">
+  <div class="section-head" style="margin-bottom:14px">
+    <span class="section-label">Roadmap de migración — productos y épicas pendientes</span>
+  </div>
+  <div class="rm-scroll-outer" id="rm-body-wrap">
+    <table class="rm-table" id="rm-table">
+      <thead id="rm-thead"></thead>
+      <tbody id="rm-tbody"></tbody>
+    </table>
+  </div>
+  <div class="rm-legend">
+    <div class="rm-legend-item"><div class="rm-legend-dot" style="background:var(--info)"></div>En Curso</div>
+    <div class="rm-legend-item"><div class="rm-legend-dot" style="background:var(--warn)"></div>En Pausa</div>
+    <div class="rm-legend-item"><div class="rm-legend-dot" style="background:#CBD5E0"></div>Pendiente</div>
+    <div class="rm-legend-item"><div class="rm-legend-dot" style="background:var(--brand);opacity:0.5"></div>Hoy</div>
+  </div>
+  <div class="footer-note" style="margin-top:10px">Haz clic en un producto para ver sus épicas. Edita las fechas de inicio y fin directamente en cada fila.</div>
+</div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════
+const DATA = [
+  { id:'WMS',              cap:'Orquestación', vs:'Logística', estado:'Pendiente',  avance:0,   pond:25 },
+  { id:'TMS',              cap:'Orquestación', vs:'Logística', estado:'En Curso',   avance:0,   pond:10 },
+  { id:'PMM',              cap:'Orquestación', vs:'Logística', estado:'Pendiente',  avance:0,   pond:4  },
+  { id:'B2B',              cap:'Orquestación', vs:'Logística', estado:'Pendiente',  avance:0,   pond:7  },
+  { id:'R-Collect',        cap:'Orquestación', vs:'Logística', estado:'Finalizado', avance:100, pond:7  },
+  { id:'MATRIX',           cap:'Orquestación', vs:'Logística', estado:'Finalizado', avance:100, pond:5  },
+  { id:'SIC',              cap:'Orquestación', vs:'Logística', estado:'En Pausa',   avance:0,   pond:4  },
+  { id:'SVC Logística',    cap:'Orquestación', vs:'Logística', estado:'En Pausa',   avance:0,   pond:5  },
+  { id:'Front Big Ticket', cap:'Gestión',      vs:'Logística', estado:'Pendiente',  avance:0,   pond:20 },
+  { id:'Órdenes',          cap:'Orquestación', vs:'Otros',     estado:'Finalizado', avance:100, pond:5  },
+  { id:'MTO',              cap:'Orquestación', vs:'Otros',     estado:'En Pausa',   avance:0,   pond:4  },
+  { id:'Reportería',       cap:'Gestión',      vs:'Logística', estado:'Pendiente',  avance:0,   pond:4  },
+];
+
+function epx(nombre, estado, avance, pond) { return { nombre, estado:estado||'Pendiente', avance:avance||0, pond:pond||0, startKey:0, endKey:0 }; }
+const EPICS = {
+  'WMS': [
+    epx('Generación de Pick Ticket: Stock y Venta en Verde: flujos Cliente incluyendo transferencias','Pendiente',0,15),
+    epx('Notificación de Planificación de productos para Bodega','Pendiente',0,15),
+    epx('Sincronización de pedidos entre B2B, WMS y BT para flujo VeV','Pendiente',0,10),
+    epx('Creación de ASN tipo Devolución','Pendiente',0,20),
+    epx('Creación de ASN CXD (MKP, S2S, VeV)','Pendiente',0,20),
+    epx('Informe de Recepciones de ASN','Pendiente',0,7),
+    epx('Trazabilidad del pedido en su preparación en CD','Pendiente',0,7),
+    epx('Despachos','Pendiente',0,6),
+  ],
+  'TMS': [
+    epx('Obtención trazabilidad desde TMS (PE)','En Curso',90,25),
+    epx('Ingesta de Órdenes (CL)','Finalizado',100,25),
+    epx('Ingesta de Órdenes (PE)','Finalizado',100,25),
+    epx('Obtención Trazabilidad desde TMS (CL)','En Curso',90,25),
+  ],
+  'PMM': [
+    epx('Consulta Maestro Productos','Pendiente',0,20),
+    epx('Venta en Verde','Pendiente',0,30),
+    epx('Radio Frecuencia Tienda','Pendiente',0,50),
+  ],
+  'B2B': [
+    epx('Tablas Maestras (Región, Comuna, Ciudad, Sectores, Bodegas, Estados, Motivos, Tipos de capacidad por bodega, Parámetros)','Pendiente',0,15),
+    epx('Carga de ordenes desde BT vía PMM','Pendiente',0,10),
+    epx('Cambios de estado cud','Pendiente',0,20),
+    epx('Creación de ordenes de despacho','Pendiente',0,5),
+    epx('Anulación ordenes de despacho','Pendiente',0,5),
+    epx('Cambio de estado guías y ordenes de despacho','Pendiente',0,2),
+    epx('Actualización datos de despacho hacia B2B','Pendiente',0,10),
+    epx('Carga desde BT cambio de estado por notas de crédito hacia B2B','Pendiente',0,2),
+    epx('Consulta stock BT','Pendiente',0,1),
+    epx('Historial CUD','Pendiente',0,1),
+    epx('Cambio fecha esperada de entrega a cliente','Pendiente',0,8),
+    epx('Informa a BT perdida de Marca PA (Planificación Automática)','Pendiente',0,2),
+    epx('Movimientos de inventario despacho DDC','Pendiente',0,1),
+    epx('Consulta datos reserva','Pendiente',0,2),
+    epx('Consulta guías (bigt_guias y bigt_guia_despacho)','Pendiente',0,5),
+    epx('Consulta despachos (bigt_despacho)','Pendiente',0,3),
+    epx('Consulta datos de transportes (bigt_camion)','Pendiente',0,3),
+    epx('Solicitud de envío de picticket hacia WMS','Pendiente',0,5),
+  ],
+  'R-Collect': [
+    epx('Envío de órdenes y cambios de estado desde DMR','Finalizado',100,30),
+    epx('Obtención acciones pickup','Finalizado',100,30),
+    epx('Implementación Store Dispatch','Finalizado',100,25),
+    epx('Implementación módulo Devoluciones','Finalizado',100,15),
+  ],
+  'MATRIX': [
+    epx('Obtención fulfillment (Desacople Matrix-BT)','Finalizado',100,100),
+  ],
+  'SIC': [
+    epx('Inventory HUB (integración para envío de estados y motivos)','Pendiente',0,5),
+    epx('Informar confirmaciones de picking PE','Finalizado',100,5),
+    epx('Informar rechazos de picking PE','Finalizado',100,5),
+    epx('Modificación sucursales (unitaria/masiva)','Pendiente',0,5),
+    epx('Obtención Reserva (Desacople SIC-BT)','Finalizado',100,70),
+    epx('Informar confirmaciones de Picking CL','Finalizado',100,5),
+    epx('Informar rechazos picking CL','Finalizado',100,5),
+  ],
+  'SVC Logística': [
+    epx('Multibultos','Pendiente',0,0),
+    epx('Obtención órdenes MKP para emisión de etiquetas','Finalizado',100,40),
+    epx('Agendamientos para Sellers','Finalizado',100,40),
+    epx('1ª Milla','Finalizado',100,10),
+  ],
+  'Front Big Ticket': [
+    epx('Planificador Ruta despacho por fecha despacho','Pendiente',0,0),
+    epx('Planificador Ruta despacho por RUT cliente','Pendiente',0,0),
+    epx('Planificador Ruta despacho - Transferencia Redex (V2)','Pendiente',0,0),
+    epx('Planificador Ruta despacho por fecha despacho (V2)','Pendiente',0,0),
+    epx('Mantención Despachos','Pendiente',0,0),
+    epx('Recepción de Camiones','Pendiente',0,0),
+    epx('Recepción de Transferencias','Pendiente',0,0),
+    epx('Recepción por Falla en Tránsito','Pendiente',0,0),
+    epx('Recepción Guías Otras Sucursales','Pendiente',0,0),
+    epx('Recepción Guías de Retiro','Pendiente',0,0),
+    epx('Cambios Estado Manual','Pendiente',0,0),
+    epx('Cambios Estado Masivo','Pendiente',0,0),
+    epx('Cancelación manual de distros','Pendiente',0,0),
+    epx('Actualización Masiva Despachos Won Box','Pendiente',0,0),
+    epx('Consulta de ventas con Retiro en Tienda','Pendiente',0,0),
+  ],
+  'Órdenes': [
+    epx('Obtención de órdenes 1P y 3P','Finalizado',100,100),
+  ],
+  'MTO': [
+    epx('Validación anulación Vta (NC)','Pendiente',0,6),
+    epx('Validación emisión Guías despacho','Pendiente',0,7),
+    epx('Obtención Confirmación (Desacople MTO-BT)','Finalizado',100,70),
+    epx('Recepción guías Despacho (CL)','Finalizado',100,10),
+    epx('Validación emisión Guías de Retiro','Finalizado',100,7),
+  ],
+  'Reportería': [
+    epx('Integración Datalake','Pendiente',0,0),
+  ],
+};
+
+// Product manual dates (used when no epic has dates yet)
+const PDATES = {}; // { prodId: { inicio, fin } }
+
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+let expanded    = {};
+let rmExpanded  = {};
+let activeFilter = 'all';
+let activeTab   = 'monitor';
+
+// ═══════════════════════════════════════
+// ═══════════════════════════════════════
+// PERSISTENCIA: Firebase Realtime Database
+// ═══════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyBwstX70yC8c1OkUlNZ8LQoFCfm4q_p9_E",
+  authDomain: "ripley-dmr-monitor.firebaseapp.com",
+  databaseURL: "https://ripley-dmr-monitor-default-rtdb.firebaseio.com",
+  projectId: "ripley-dmr-monitor",
+  storageBucket: "ripley-dmr-monitor.firebasestorage.app",
+  messagingSenderId: "561788034420",
+  appId: "1:561788034420:web:5914809c1322dce44c2021"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const STATE_REF = db.ref('monitor/state');
+
+let _saveTimeout = null;
+function saveState() {
+  if (_saveTimeout) clearTimeout(_saveTimeout);
+  _saveTimeout = setTimeout(() => {
+    const state = {
+      products: DATA.map(d => ({ id:d.id, pond:d.pond, estado:d.estado })),
+      epics: {},
+      pdates: PDATES,
+    };
+    Object.keys(EPICS).forEach(pid => {
+      state.epics[pid] = EPICS[pid].map(e => ({
+        avance:e.avance, estado:e.estado, pond:e.pond||0,
+        startKey:e.startKey||0, endKey:e.endKey||0
+      }));
+    });
+    const syncEl = document.getElementById('sync-status');
+    if(syncEl) syncEl.textContent = '⏳ Guardando...';
+    STATE_REF.set(state)
+      .then(()=>{ if(syncEl) syncEl.textContent = '🟢 Sincronizado'; })
+      .catch(err=>{ console.warn('Firebase save error:', err); if(syncEl) syncEl.textContent = '🔴 Error al guardar'; });
+  }, 800);
+}
+
+function applyState(state) {
+  if (!state) return;
+  if (state.products) state.products.forEach(s => {
+    const d = DATA.find(x => x.id === s.id);
+    if (d) { d.pond = s.pond; d.estado = s.estado; }
+  });
+  if (state.epics) Object.keys(state.epics).forEach(pid => {
+    if (!EPICS[pid]) return;
+    state.epics[pid].forEach((s, ei) => {
+      if (EPICS[pid][ei]) {
+        EPICS[pid][ei].avance   = s.avance || 0;
+        EPICS[pid][ei].estado   = s.estado || 'Pendiente';
+        EPICS[pid][ei].pond     = s.pond || 0;
+        EPICS[pid][ei].startKey = parseInt(s.startKey) || 0;
+        EPICS[pid][ei].endKey   = parseInt(s.endKey) || 0;
+      }
+    });
+  });
+  if (state.pdates) Object.keys(state.pdates).forEach(k => {
+    PDATES[k] = {
+      startKey: parseInt(state.pdates[k].startKey) || 0,
+      endKey:   parseInt(state.pdates[k].endKey)   || 0
+    };
+  });
+}
+
+function loadState() {
+  const syncEl = document.getElementById('sync-status');
+  if(syncEl) syncEl.textContent = '⏳ Conectando...';
+  STATE_REF.once('value').then(snap => {
+    applyState(snap.val());
+    if(syncEl) syncEl.textContent = '🟢 Sincronizado';
+    render();
+    // Escuchar cambios en tiempo real de otros usuarios
+    STATE_REF.on('value', snap => {
+      applyState(snap.val());
+      render();
+      if(syncEl) syncEl.textContent = '🟢 Sincronizado';
+    });
+  }).catch(err => {
+    console.warn('Firebase load error:', err);
+    if(syncEl) syncEl.textContent = '🔴 Sin conexión';
+    render();
+  });
+}
+
+function resetState() {
+  if (!confirm('¿Restablecer todos los valores al estado inicial? Esto afectará a todos los usuarios.')) return;
+  STATE_REF.remove().then(() => location.reload()).catch(() => location.reload());
+}
+
+// ═══════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════
+function switchTab(tab, btn) {
+  activeTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  if (tab === 'roadmap') setTimeout(renderRoadmap, 10);
+}
+
+// ═══════════════════════════════════════
+// MONITOR HELPERS
+// ═══════════════════════════════════════
+function calcProductAvance(prodId) {
+  const epics = EPICS[prodId] || [];
+  if (!epics.length) return 0;
+  return epics.reduce((s,e) => s + e.avance*(e.pond||0), 0) / 100;
+}
+
+function syncProductFromEpics(prodId) {
+  const idx = DATA.findIndex(d => d.id===prodId);
+  if (idx===-1) return;
+  const av = calcProductAvance(prodId);
+  DATA[idx].avance = av;
+  if (av===100)       DATA[idx].estado='Finalizado';
+  else if (av===0)    DATA[idx].estado='Pendiente';
+  else if (DATA[idx].estado!=='En Pausa') DATA[idx].estado='En Curso';
+}
+
+function estadoSelect(estado, avance, dataAttrs) {
+  const cls = {'Pendiente':'s-pending','En Curso':'s-curso','En Pausa':'s-pausa','Finalizado':'s-done'};
+  const locked = avance===0||avance===100;
+  const opts = ['Pendiente','En Curso','En Pausa','Finalizado'].map(o=>`<option value="${o}" ${o===estado?'selected':''}>${o}</option>`).join('');
+  return `<select class="estado-select ${cls[estado]||'s-pending'}" ${locked?'disabled':''} ${dataAttrs}>${opts}</select>`;
+}
+
+function barColor(v) {
+  if(v===0)   return '#CBD5E0';
+  if(v===100) return '#38A169';
+  if(v>=80)   return '#48BB78';
+  if(v>=50)   return '#D69E2E';
+  return '#FC8181';
+}
+
+function calcTotal(rows) {
+  let n=0,d=0; rows.forEach(r=>{n+=r.avance*r.pond;d+=r.pond;}); return d>0?n/d:0;
+}
+
+function visibleData() {
+  return activeFilter==='all' ? DATA : DATA.filter(d=>d.cap===activeFilter);
+}
+
+function setFilter(f,btn) {
+  activeFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+// ═══════════════════════════════════════
+// MONITOR RENDER
+// ═══════════════════════════════════════
+function updatePondTotal() {
+  const total = DATA.reduce((s,d)=>s+d.pond,0);
+  const bar=document.getElementById('pond-total-bar'), val=document.getElementById('pond-total-value'), msg=document.getElementById('pond-total-msg'), fill=document.getElementById('pond-mini-fill');
+  val.textContent=total+'%';
+  fill.style.width=Math.min(total/120*100,100)+'%';
+  if(total===100){bar.className='pond-total-bar ok';msg.textContent='El total de ponderaciones es correcto (100%).';fill.style.background='var(--success)';}
+  else if(total<100){bar.className='pond-total-bar warn';msg.textContent=`Faltan ${100-total}% para completar el 100%.`;fill.style.background='var(--warn)';}
+  else{bar.className='pond-total-bar danger';msg.textContent=`⚠ Excede en ${total-100}% el límite de 100%.`;fill.style.background='var(--danger)';}
+}
+
+function updateKPIs() {
+  DATA.forEach(d=>syncProductFromEpics(d.id));
+  const rows=visibleData(), total=calcTotal(rows);
+  const fin=rows.filter(d=>d.avance===100).length, curso=rows.filter(d=>d.estado==='En Curso').length, pausa=rows.filter(d=>d.estado==='En Pausa').length, pend=rows.filter(d=>d.avance===0).length;
+  const lbl=activeFilter==='all'?'todos los productos':`capacidad ${activeFilter}`;
+  document.getElementById('kpi-grid').innerHTML=`
+    <div class="kpi-card main-kpi"><div class="kpi-label">Avance total ponderado</div><div class="kpi-value brand">${total.toFixed(1)}<span style="font-size:17px;font-weight:400;color:#CBD5E0">%</span></div><div class="mega-bar"><div class="mega-bar-fill" style="width:${Math.min(total,100).toFixed(1)}%"></div></div><div class="kpi-sub">Suma ponderada · ${lbl}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Finalizados</div><div class="kpi-value green">${fin}</div><div class="kpi-sub">de ${rows.length} productos</div></div>
+    <div class="kpi-card"><div class="kpi-label">En curso</div><div class="kpi-value blue">${curso}</div><div class="kpi-sub">activos</div></div>
+    <div class="kpi-card"><div class="kpi-label">En pausa</div><div class="kpi-value amber">${pausa}</div><div class="kpi-sub">detenidos</div></div>
+    <div class="kpi-card"><div class="kpi-label">Pendientes</div><div class="kpi-value gray">${pend}</div><div class="kpi-sub">sin iniciar</div></div>`;
+}
+
+function render() {
+  DATA.forEach(d=>syncProductFromEpics(d.id));
+  updateKPIs(); updatePondTotal();
+  const tbody=document.getElementById('tbody'); tbody.innerHTML='';
+  const visible=visibleData(), caps=[...new Set(visible.map(d=>d.cap))];
+  caps.forEach(cap=>{
+    const group=visible.filter(d=>d.cap===cap);
+    const divRow=document.createElement('tr'); divRow.className='cap-divider'; divRow.innerHTML=`<td colspan="8">${cap}</td>`; tbody.appendChild(divRow);
+    group.forEach((d,gi)=>{
+      const gIdx=DATA.indexOf(d), aporte=Math.round(d.avance*d.pond/100), isExp=!!expanded[d.id], epics=EPICS[d.id]||[], isLast=gi===group.length-1&&!isExp;
+      const tr=document.createElement('tr'); tr.className='product-row'+(isExp?' expanded':'')+(isLast?' last-visible':'');
+      tr.innerHTML=`
+        <td style="text-align:center"><span class="chevron">▶</span></td>
+        <td><div class="prod-name">${d.id}</div></td>
+        <td><span class="cap-tag">${d.cap}</span></td>
+        <td style="color:var(--text-sec)">${d.vs}</td>
+        <td>${estadoSelect(d.estado,d.avance,`data-idx="${gIdx}" data-field="estado"`)}</td>
+        <td><div class="avance-readonly"><span class="avance-readonly-val">${Math.round(d.avance)}%</span><div class="mini-track"><div class="mini-fill" style="width:${Math.min(d.avance,100)}%;background:${barColor(d.avance)}"></div></div></div></td>
+        <td style="text-align:right"><div style="display:inline-flex;align-items:center;gap:2px"><input class="edit-input pond-input" type="number" min="0" max="100" step="1" value="${Math.round(d.pond)}" data-idx="${gIdx}" data-field="pond" style="width:46px"><span style="font-size:12px;font-weight:600;color:var(--text-muted)">%</span></div></td>
+        <td class="aporte-val">${aporte}%</td>`;
+      tr.addEventListener('click',e=>{ if(e.target.classList.contains('edit-input')||e.target.classList.contains('estado-select'))return; expanded[d.id]=!expanded[d.id]; render(); });
+      tbody.appendChild(tr);
+      if(isExp&&epics.length){
+        const hdr=document.createElement('tr'); hdr.className='epic-group-header'; hdr.innerHTML=`<td colspan="8">Épicas — ${epics.length} elementos</td>`; tbody.appendChild(hdr);
+        epics.forEach((epc,ei)=>{
+          const epicAporte=Math.round(epc.avance*(epc.pond||0)/100);
+          const te=document.createElement('tr'); te.className='epic-row';
+          te.innerHTML=`
+            <td colspan="3"><span class="epic-dot"></span>${epc.nombre}</td>
+            <td>${estadoSelect(epc.estado,epc.avance,`data-prod="${d.id}" data-ei="${ei}" data-field="estado"`)}</td>
+            <td><div class="mini-bar"><div style="display:inline-flex;align-items:center;gap:2px"><input class="edit-input epic-avance" type="number" min="0" max="100" step="1" value="${epc.avance}" data-prod="${d.id}" data-ei="${ei}" style="width:46px"><span style="font-size:12px;font-weight:600;color:var(--text-muted)">%</span></div><div class="mini-track"><div class="mini-fill" style="width:${epc.avance}%;background:${barColor(epc.avance)}"></div></div></div></td>
+            <td style="text-align:right"><div style="display:inline-flex;align-items:center;gap:2px"><input class="edit-input epic-pond" type="number" min="0" max="100" step="1" value="${epc.pond||0}" data-prod="${d.id}" data-ei="${ei}" style="width:46px"><span style="font-size:12px;font-weight:600;color:var(--text-muted)">%</span></div></td>
+            <td class="aporte-val">${epicAporte}%</td>`;
+          tbody.appendChild(te);
+        });
+        const ept=epics.reduce((s,e)=>s+(e.pond||0),0), epa=epics.reduce((s,e)=>s+Math.round(e.avance*(e.pond||0)/100),0);
+        const sc=ept>100?'over':ept<100?'warn':'', sm=ept>100?`⚠ Excede en ${ept-100}%`:ept<100?`Faltan ${100-ept}% para 100%`:'✓ Ponderaciones correctas (100%)';
+        const ts=document.createElement('tr'); ts.className=`epic-summary ${sc}`;
+        ts.innerHTML=`<td colspan="3" style="padding-left:44px"></td><td></td><td style="text-align:right;font-size:11px">${sm}</td><td style="text-align:right"><span style="font-weight:700">${ept}%</span></td><td class="aporte-val" style="font-size:11px">${epa}%</td>`;
+        tbody.appendChild(ts);
+      }
+    });
+  });
+
+  // Listeners — products pond
+  tbody.querySelectorAll('.pond-input').forEach(inp=>{ inp.addEventListener('change',e=>{ const idx=+e.target.dataset.idx; let v=parseInt(e.target.value,10)||0; v=Math.max(0,Math.min(100,v)); e.target.value=v; DATA[idx].pond=v; render(); }); inp.addEventListener('click',e=>e.stopPropagation()); });
+  // Listeners — estado selects products
+  tbody.querySelectorAll('.estado-select[data-idx]').forEach(sel=>{ sel.addEventListener('change',e=>{ DATA[+e.target.dataset.idx].estado=e.target.value; render(); }); sel.addEventListener('click',e=>e.stopPropagation()); });
+  // Listeners — estado selects epics
+  tbody.querySelectorAll('.estado-select[data-prod]').forEach(sel=>{ sel.addEventListener('change',e=>{ EPICS[e.target.dataset.prod][+e.target.dataset.ei].estado=e.target.value; render(); }); sel.addEventListener('click',e=>e.stopPropagation()); });
+  // Listeners — epic avance
+  tbody.querySelectorAll('.epic-avance').forEach(inp=>{ inp.addEventListener('change',e=>{ const prod=e.target.dataset.prod,ei=+e.target.dataset.ei; let v=parseInt(e.target.value,10)||0; v=Math.max(0,Math.min(100,v)); e.target.value=v; EPICS[prod][ei].avance=v; if(v===100)EPICS[prod][ei].estado='Finalizado'; else if(v===0)EPICS[prod][ei].estado='Pendiente'; else if(EPICS[prod][ei].estado!=='En Pausa')EPICS[prod][ei].estado='En Curso'; render(); }); inp.addEventListener('click',e=>e.stopPropagation()); });
+  // Listeners — epic pond
+  tbody.querySelectorAll('.epic-pond').forEach(inp=>{ inp.addEventListener('change',e=>{ const prod=e.target.dataset.prod,ei=+e.target.dataset.ei; let v=parseInt(e.target.value,10)||0; v=Math.max(0,Math.min(100,v)); e.target.value=v; EPICS[prod][ei].pond=v; render(); }); inp.addEventListener('click',e=>e.stopPropagation()); });
+
+  saveState();
+  if(activeTab==='roadmap') renderRoadmap();
+}
+
+// ═══════════════════════════════════════
+// ROADMAP
+// ═══════════════════════════════════════
+const COLS = [];
+(()=>{
+  const def=[
+    {year:2026,q:'C3',months:[{l:'Sep',m:9},{l:'Oct',m:10},{l:'Nov',m:11},{l:'Dic',m:12}]},
+    {year:2027,q:'C1',months:[{l:'Ene',m:1},{l:'Feb',m:2},{l:'Mar',m:3},{l:'Abr',m:4}]},
+    {year:2027,q:'C2',months:[{l:'May',m:5},{l:'Jun',m:6},{l:'Jul',m:7},{l:'Ago',m:8}]},
+    {year:2027,q:'C3',months:[{l:'Sep',m:9},{l:'Oct',m:10},{l:'Nov',m:11},{l:'Dic',m:12}]},
+  ];
+  def.forEach(qd=>qd.months.forEach(mo=>{
+    COLS.push({year:qd.year,q:qd.q,label:mo.l,m:mo.m,key:qd.year*100+mo.m});
+  }));
+})();
+
+// key = year*100+month (e.g. 202609)
+function colKey(year,month){ return year*100+month; }
+function keyFromYM(ym){ if(!ym) return 0; const p=ym.split('-'); return parseInt(p[0])*100+parseInt(p[1]); }
+
+function barClass(estado){
+  if(estado==='En Curso') return 'curso';
+  if(estado==='En Pausa') return 'pausa';
+  return 'pending';
+}
+
+// Build select options for month/year picker
+const COL_OPTIONS = COLS.map(c=>`<option value="${c.key}">${c.label} ${c.year}</option>`).join('');
+const EMPTY_OPT   = '<option value="">— mes —</option>';
+
+function mkMonthSelect(currentKey, onchange) {
+  const sel = document.createElement('select');
+  sel.className = 'rm-date-input';
+  sel.style.cssText = 'width:auto;padding:2px 4px;font-size:10px;cursor:pointer';
+  sel.innerHTML = EMPTY_OPT + COL_OPTIONS;
+  sel.value = currentKey || '';
+  sel.addEventListener('change', e=>{ e.stopPropagation(); onchange(parseInt(e.target.value)||0); });
+  sel.addEventListener('click',    e=>e.stopPropagation());
+  sel.addEventListener('mousedown',e=>e.stopPropagation());
+  return sel;
+}
+
+function buildGanttCells(startKey, endKey, estado) {
+  const todayKey = colKey(new Date().getFullYear(), new Date().getMonth()+1);
+  return COLS.map((col,ci)=>{
+    const isQEnd = (ci===COLS.length-1)||(COLS[ci+1]&&COLS[ci+1].q!==col.q);
+    const isToday = col.key===todayKey;
+    const todayMkr = isToday?'<div class="rm-today-line" style="left:50%"></div>':'';
+    const cls = `rm-month-cell${isQEnd?' quarter-end':''}`;
+    const sk=parseInt(startKey)||0, ek=parseInt(endKey)||0;
+    if(sk && ek && col.key>=sk && col.key<=ek){
+      const isFirst=col.key===sk, isLast=col.key===ek;
+      const br=`border-radius:${isFirst?'6px':'0'} ${isLast?'6px':'0'} ${isLast?'6px':'0'} ${isFirst?'6px':'0'}`;
+      const lbl='';
+      return `<td class="${cls}" style="position:relative;padding:4px 2px">${todayMkr}<div class="rm-bar ${barClass(estado)}" style="${br}">${lbl}</div></td>`;
+    }
+    return `<td class="${cls}" style="position:relative;padding:4px 2px">${todayMkr}</td>`;
+  }).join('');
+}
+
+function deriveProductKeys(prodId){
+  const epics=(EPICS[prodId]||[]).filter(e=>e.estado!=='Finalizado'&&parseInt(e.startKey));
+  if(epics.length){
+    const starts=epics.map(e=>parseInt(e.startKey)||0).filter(Boolean);
+    const ends  =epics.map(e=>parseInt(e.endKey||e.startKey)||0).filter(Boolean);
+    return {startKey:Math.min(...starts), endKey:Math.max(...ends)};
+  }
+  const pd=PDATES[prodId]||{startKey:0,endKey:0};
+  return {startKey:parseInt(pd.startKey)||0, endKey:parseInt(pd.endKey)||0};
+}
+
+function renderRoadmap(){
+  DATA.forEach(d=>syncProductFromEpics(d.id));
+  const thead=document.getElementById('rm-thead');
+  const tbody=document.getElementById('rm-tbody');
+
+  // Header — two rows, no rowspan, explicit colgroup for alignment
+  const LABEL_W = 300;
+  const COL_W   = 68;
+
+  // Build colgroup for both tables
+  const cgHTML = `<col style="width:${LABEL_W}px;min-width:${LABEL_W}px">` + COLS.map(()=>`<col style="width:${COL_W}px;min-width:${COL_W}px">`).join('');
+
+  // colgroup handled in header build above
+
+  const caps={};
+  COLS.forEach((col,ci)=>{ const k=col.year+'_'+col.q; if(!caps[k])caps[k]={label:`${col.year} — ${col.q}`,count:0}; caps[k].count++; });
+
+  // Header rows
+  let row1 = '<tr><th class="rm-head-label" rowspan="2" style="width:300px;min-width:300px">Producto / Épica</th>';
+  Object.values(caps).forEach(cap=>{ row1+=`<th class="rm-head-quarter" colspan="${cap.count}">${cap.label}</th>`; });
+  row1 += '</tr><tr>';
+  COLS.forEach((col,ci)=>{ const isQEnd=(ci===COLS.length-1)||(COLS[ci+1]&&COLS[ci+1].q!==col.q); row1+=`<th class="rm-head-month${isQEnd?' quarter-end':''}">${col.label}</th>`; });
+  row1 += '</tr>';
+  thead.innerHTML = row1;
+  tbody.innerHTML='';
+
+  // colgroup handled in header build above
+
+  const prodList=DATA.filter(d=>{
+    if(d.avance===100||d.estado==='Finalizado') return false;
+    return (EPICS[d.id]||[]).some(e=>e.estado!=='Finalizado');
+  });
+
+  prodList.forEach(d=>{
+    const isExp=!!rmExpanded[d.id];
+    const pendEpics=(EPICS[d.id]||[]).map((e,i)=>({...e,_ei:i})).filter(e=>e.estado!=='Finalizado');
+    const _pd=deriveProductKeys(d.id);
+    const pSK=parseInt(_pd.startKey)||0, pEK=parseInt(_pd.endKey)||0;
+    const epicHasDates=(EPICS[d.id]||[]).some(e=>e.estado!=='Finalizado'&&parseInt(e.startKey));
+    const pm=PDATES[d.id]||{startKey:0,endKey:0};
+
+    // Build gantt HTML string
+    const ganttHTML = (pSK&&pEK) ? buildGanttCells(pSK,pEK,d.estado)
+      : COLS.map((col,ci)=>{const isQEnd=(ci===COLS.length-1)||(COLS[ci+1]&&COLS[ci+1].q!==col.q);return`<td class="rm-month-cell${isQEnd?' quarter-end':''}" style="padding:4px 2px"><div class="rm-no-date">${ci===Math.floor(COLS.length/2)?'':''}</div></td>`;}).join('');
+
+    // Build label HTML string (no listeners needed here, we attach after)
+    const startCol=COLS.find(c=>c.key===pSK), endCol=COLS.find(c=>c.key===pEK);
+    const dateLabelHTML = (epicHasDates&&pSK&&pEK)
+      ? `<div style="font-size:10px;color:var(--text-muted);margin-top:3px;padding-left:26px">${startCol?startCol.label+' '+startCol.year:pSK} → ${endCol?endCol.label+' '+endCol.year:pEK}</div>`
+      : `<div class="prod-date-row" style="display:flex;align-items:center;gap:4px;margin-top:3px;padding-left:26px">
+          <label style="font-size:10px;color:var(--text-muted);font-weight:600">Inicio</label>
+          <select class="rm-date-input prod-sel" data-prod="${d.id}" data-field="startKey" style="font-size:10px;padding:2px 4px">
+            <option value="0">— mes —</option>${COL_OPTIONS}
+          </select>
+          <label style="font-size:10px;color:var(--text-muted);font-weight:600">Fin</label>
+          <select class="rm-date-input prod-sel" data-prod="${d.id}" data-field="endKey" style="font-size:10px;padding:2px 4px">
+            <option value="0">— mes —</option>${COL_OPTIONS}
+          </select>
+        </div>`;
+
+    const tr=document.createElement('tr');
+    tr.className='rm-row-product'+(isExp?' rm-expanded':'');
+    tr.innerHTML=`<td class="rm-label-cell">
+      <div class="rm-prod-name"><span class="chevron" style="flex-shrink:0">▶</span><span>${d.id}</span><span class="cap-tag" style="margin-left:4px">${d.cap}</span></div>
+      ${dateLabelHTML}
+    </td>${ganttHTML}`;
+
+    // Set select values and attach listeners after innerHTML
+    if(!epicHasDates){
+      tr.querySelectorAll('.prod-sel').forEach(sel=>{
+        const field=sel.dataset.field;
+        sel.value=String(parseInt(pm[field])||0);
+        sel.addEventListener('change',e=>{
+          e.stopPropagation();
+          if(!PDATES[d.id])PDATES[d.id]={startKey:0,endKey:0};
+          PDATES[d.id][field]=parseInt(e.target.value)||0;
+          saveState(); renderRoadmap();
+        });
+        sel.addEventListener('click',e=>e.stopPropagation());
+        sel.addEventListener('mousedown',e=>e.stopPropagation());
+      });
+    }
+    tr.addEventListener('click',e=>{
+      if(['SELECT','OPTION','LABEL'].includes(e.target.tagName))return;
+      rmExpanded[d.id]=!rmExpanded[d.id]; renderRoadmap();
+    });
+    tbody.appendChild(tr);
+
+    if(isExp){
+      pendEpics.forEach((epc,ri)=>{
+        const ei=epc._ei, isLast=ri===pendEpics.length-1;
+        const eSK=parseInt(epc.startKey)||0, eEK=parseInt(epc.endKey)||0;
+        const eGanttHTML=(eSK&&eEK)?buildGanttCells(eSK,eEK,epc.estado)
+          :COLS.map((col,ci)=>{const isQEnd=(ci===COLS.length-1)||(COLS[ci+1]&&COLS[ci+1].q!==col.q);return`<td class="rm-month-cell${isQEnd?' quarter-end':''}" style="padding:4px 2px"></td>`;}).join('');
+
+        const eEstCls={'Pendiente':'s-pending','En Curso':'s-curso','En Pausa':'s-pausa'};
+        const te=document.createElement('tr');
+        te.className='rm-row-epic'+(isLast?' rm-epic-last':'');
+        te.innerHTML=`<td class="rm-label-cell">
+          <div class="rm-epic-name"><span class="epic-dot"></span>${epc.nombre}</div>
+          <div style="display:flex;align-items:center;gap:4px;margin-top:3px;padding-left:13px;flex-wrap:nowrap">
+            <label style="font-size:9px;color:var(--text-muted);font-weight:600;white-space:nowrap">Ini</label>
+            <select class="rm-date-input epic-sel" data-prod="${d.id}" data-ei="${ei}" data-field="startKey" style="font-size:9px;padding:1px 2px;max-width:80px">
+              <option value="0">—</option>${COL_OPTIONS}
+            </select>
+            <label style="font-size:9px;color:var(--text-muted);font-weight:600;white-space:nowrap">Fin</label>
+            <select class="rm-date-input epic-sel" data-prod="${d.id}" data-ei="${ei}" data-field="endKey" style="font-size:9px;padding:1px 2px;max-width:80px">
+              <option value="0">—</option>${COL_OPTIONS}
+            </select>
+            <select class="estado-select ${eEstCls[epc.estado]||'s-pending'} epic-est-sel" data-prod="${d.id}" data-ei="${ei}" style="font-size:9px;padding:1px 16px 1px 6px;max-width:90px">
+              <option value="Pendiente" ${epc.estado==='Pendiente'?'selected':''}>Pendiente</option>
+              <option value="En Curso"  ${epc.estado==='En Curso' ?'selected':''}>En Curso</option>
+              <option value="En Pausa"  ${epc.estado==='En Pausa' ?'selected':''}>En Pausa</option>
+            </select>
+          </div>
+        </td>${eGanttHTML}`;
+
+        // Set select values and attach listeners after innerHTML
+        te.querySelectorAll('.epic-sel').forEach(sel=>{
+          const field=sel.dataset.field;
+          sel.value=String(field==='startKey'?eSK:eEK);
+          sel.addEventListener('change',e=>{
+            e.stopPropagation();
+            EPICS[d.id][ei][e.target.dataset.field]=parseInt(e.target.value)||0;
+            saveState(); renderRoadmap();
+          });
+          sel.addEventListener('click',e=>e.stopPropagation());
+          sel.addEventListener('mousedown',e=>e.stopPropagation());
+        });
+        te.querySelectorAll('.epic-est-sel').forEach(sel=>{
+          sel.addEventListener('change',e=>{e.stopPropagation();EPICS[d.id][parseInt(e.target.dataset.ei)].estado=e.target.value;saveState();renderRoadmap();});
+          sel.addEventListener('click',e=>e.stopPropagation());
+        });
+        te.addEventListener('click',e=>{ if(['SELECT','OPTION','LABEL'].includes(e.target.tagName))return; });
+        tbody.appendChild(te);
+      });
+    }
+  });
+
+  initRoadmapScroll();
+}
+
+
+
+// ═══════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════
+// Firebase carga async — render() se llama dentro del callback de loadState()
+loadState();
+
+function initRoadmapScroll(){} // single table, no sync needed
+</script>
+</body>
+</html>
